@@ -21,17 +21,35 @@ s = ArgParseSettings()
         required = true
     "a"
         arg_type = Float64
+        required = true
     "b"
         arg_type = Float64
+        required = true
+    "part"
+        required = true
 end
 
 args = ArgParse.parse_args(s)
 
 N = args["N"]
 
+function parse_part(str)
+    if str == "binom"
+        return (Binomial,)
+    elseif startswith(str, "betabinom-")
+        return (BetaBinomial, parse(Float64, str[11:end]))
+    elseif startswith(str, "hypergeom-")
+        return (Hypergeometric, parse(Float64, str[11:end]))
+    end 
+
+    @error "Unknown partitioning model: $str"
+end 
+
 tmax = args["tmax"]
 α = args["a"]
 β = args["b"]
+part_str = args["part"]
+part_model = parse_part(part_str)
 
 function load_or_create(; k0 = 20, id=1, kwargs...)
     fn = DrWatson.savename(Dict(kwargs))
@@ -60,9 +78,9 @@ end
 @info "N = $N, α = $α, β = $β"
     
 pop = Population([ Cell(100) for i in 1:N ])
-model = (; α, β)
+model = (; α, β, part_model)
 
-fn = "data/N=$(N)_α=$(α)_β=$(β).jld2"
+fn = "data/part=$(part_str)_N=$(N)_α=$(α)_β=$(β).jld2"
 
 @info "Running simulations..."
 tt = unique([ 0:args["save-every"]:tmax; tmax ])
