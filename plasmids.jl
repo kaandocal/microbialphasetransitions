@@ -10,7 +10,7 @@ mutable struct Cell
     t::Float64 
     t_b::Float64
     t_d::Float64
-    k1::Int
+    k2::Int
 end 
 
 Cell(k::Int, t::Float64=0.) = Cell(k, t, t, Inf, -1)
@@ -22,23 +22,45 @@ function sample_plasmids(::Type{Binomial}, k)
     rand(Binomial(k, 0.5))
 end 
 
-function sample_plasmids(::Type{Hypergeometric}, q, k)
-    @assert q >= 0.5
-    K = ceil(Int, q * k)
-    rand(Hypergeometric(K, K, k))
+function sample_plasmids(::Type{Bernoulli}, w, k)
+    k == 0 && return 0
+    
+    p = rand() 
+    ret = if p < w 
+        k / 2 - 1
+    elseif p < 2w
+        k / 2 + 1
+    else 
+        k / 2
+    end
+
+    Int(ret)
 end 
 
 function sample_plasmids(::Type{BetaBinomial}, α, k)
     rand(BetaBinomial(k, α, α))
 end 
 
+duplicate_plasmids(::Type{Dirac}, k) = 2k 
+
+function duplicate_plasmids(::Type{NegativeBinomial}, k)
+    k == 0 && return 0 
+    rand(NegativeBinomial(k, 1/3))
+end 
+
+function duplicate_plasmids(::Type{Poisson}, k)
+    rand(Poisson(2*k))
+end 
+
 function sample_offspring(anc::Cell, t, model)
-    if anc.k1 == -1 
-        anc.k1 = sample_plasmids(model.part_model..., 2 * anc.k)
-        Cell(anc.k1, t)
-    elseif anc.k1 >= 0
-        k2 = 2 * anc.k - anc.k1
-        Cell(2 * anc.k - anc.k1, t)
+    tot = duplicate_plasmids(model.cnc_model..., anc.k)
+
+    if anc.k2 == -1 
+        k1 = sample_plasmids(model.part_model..., tot)
+        anc.k2 = tot - k1
+        Cell(k1, t)
+    elseif anc.k2 >= 0
+        Cell(anc.k2, t)
     end 
 end 
 
@@ -77,7 +99,7 @@ end
 Λp_plasmid_approx(β) = log(2) - sqrt(log(2) * β)
 Λ_plasmid_gt(α, β) = max(Λp_plasmid_gt(β), log(2) / (1 + α))
 
-kp_mean_gt(β) = 1 / (2 + β - exp(Λ_plasmid_gt(β) * (1 + β)))
+kp_mean_gt(β) = 1 / (2 - exp(Λ_plasmid_gt(β) * (1 + β)))
 k_mean_gt(α, β) = plasmids_viable(α, β) ? kp_mean_gt(β) : 0.
 kp_mean_approx(β) = 1 / (2 * sqrt(log(2) * β))
 

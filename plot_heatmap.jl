@@ -8,7 +8,7 @@ include("plasmids.jl")
 N = 10000
 
 ΛΛ = zeros(length(αα), length(ββ))
-kk_m = zeros(length(αα), length(ββ))
+kk = zeros(length(αα), length(ββ))
 
 for (j, α) in enumerate(αα)
     for (i, β) in enumerate(ββ)
@@ -16,8 +16,7 @@ for (j, α) in enumerate(αα)
         pop = load(fn, "pop")
 
         ΛΛ[j,i] = (log(length(pop.u) / N) + pop.log_f) / pop.t
-        kk = [ cell.k for cell in ancestors(pop, pop.u[1]) ]
-        kk_m[j,i] = mean(kk)
+        kk[j,i] = mean([ cell.k for cell in ancestors(pop, pop.u[1]) ])
     end
 end 
 
